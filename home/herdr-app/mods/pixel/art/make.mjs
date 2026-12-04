@@ -1,8 +1,10 @@
 // Paints the Pixel layout's art as raw RGBA; export.sh turns it into PNGs.
 //   node make.mjs <out dir>
 // sky   504x317 art px: a dithered dusk, stars, two far ridges (the layout background)
-// camp  91x66 art px: the rail's foot. Moon, pines, a tent, the herder and two sheep
-//       by the fire. The flames themselves are drawn live by main.js at FIRE.
+// camp  91x66 art px: the rail's foot. Moon, pines, a tent and the herder by the fire.
+//       main.js draws what moves or answers a click: the flames at FIRE, the sheep, the lantern.
+// pond  the same foot by a pond: the moon where the camp has it, a far shore, water, lily
+//       pads and a jetty. main.js draws the frog, the fish, ripples and fireflies.
 import { writeFileSync } from "node:fs";
 
 const out = process.argv[2] ?? ".";
@@ -78,6 +80,18 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   c.save("sky");
 }
 
+// The moon sits in the same place in every scene: main.js puts the scene switch on it.
+function moon(c) {
+  const mx = 75, my = 11, mr = 7;
+  for (let y = -mr; y <= mr; y++)
+    for (let x = -mr; x <= mr; x++) {
+      if (x * x + y * y > mr * mr + 2) continue;
+      const shade = (x - 4) * (x - 4) + (y + 3) * (y + 3) > 84;
+      c.set(mx + x, my + y, shade ? "#94b0c2" : "#f4f4f4");
+    }
+  for (const [x, y] of [[-3, -2], [-2, -2], [-3, -1], [1, 2], [2, 2], [-1, 4], [3, -3]]) c.set(mx + x, my + y, "#94b0c2");
+}
+
 // ---- camp -------------------------------------------------------------------
 
 {
@@ -87,15 +101,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const FIRE = 59;
   const ground = (x) => 40 - Math.round(2 * Math.sin((x - 10) / 26));
 
-  // moon
-  const mx = 75, my = 11, mr = 7;
-  for (let y = -mr; y <= mr; y++)
-    for (let x = -mr; x <= mr; x++) {
-      if (x * x + y * y > mr * mr + 2) continue;
-      const shade = (x - 4) * (x - 4) + (y + 3) * (y + 3) > 84;
-      c.set(mx + x, my + y, shade ? "#94b0c2" : "#f4f4f4");
-    }
-  for (const [x, y] of [[-3, -2], [-2, -2], [-3, -1], [1, 2], [2, 2], [-1, 4], [3, -3]]) c.set(mx + x, my + y, "#94b0c2");
+  moon(c);
 
   // pines: silhouettes, with a little firelight on the side that faces it
   const pine = (cx, height, lit) => {
@@ -143,13 +149,88 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     s: "#566c86", h: "#94b0c2", f: "#ffcd75", c: "#3b5dc9", o: "#ef7d57", k: "#29366f",
   });
 
-  // two sheep
-  const sheep = [".wwww...", "wwwwwwhh", "wwwwwwhh", "wwwwww..", ".k..k..."];
-  c.stamp(66, ground(69) - 5, sheep.map((r) => [...r].reverse().join("")), { w: "#f4f4f4", h: "#94b0c2", k: "#566c86" });
-  c.stamp(22, ground(26) - 5, sheep, { w: "#94b0c2", h: "#566c86", k: "#333c57" });
-
   // logs
   c.stamp(FIRE - 3, ground(FIRE) - 1, ["b.....b", ".bbbbb."], { b: "#482b60" });
 
   c.save("camp");
+}
+
+// ---- pond -------------------------------------------------------------------
+
+{
+  const W = 91, H = 66;
+  const c = canvas(W, H);
+  const INK = "#0b0c15", EDGE = "#191b2b";
+  const SHORE = 27, BANK = 41; // the water lies between them
+  const PADS = [[20, 33], [38, 37], [56, 32]]; // the frog's; main.js has the same list
+
+  moon(c);
+
+  // the far shore: a low line of trees, and three pines standing out of it
+  const r = rng(23);
+  let h = 3;
+  for (let x = 0; x < W; x++) {
+    if (x % 2 === 0) h = Math.max(2, Math.min(6, h + Math.round((r() - 0.5) * 3)));
+    c.rect(x, SHORE - h, 1, h, INK);
+  }
+  const pine = (cx, height) => {
+    for (let i = 0; i < height; i++) {
+      const hw = Math.floor(Math.floor(i / 4) * 1.25) + (i % 4);
+      c.rect(cx - hw, SHORE - height + i, hw * 2 + 1, 1, INK);
+    }
+  };
+  pine(6, 21);
+  pine(15, 14);
+  pine(44, 10);
+
+  // water: the sky's dusk near the far shore, darkening toward the bank
+  for (let y = SHORE; y < BANK + 2; y++) {
+    const t = ((y - SHORE) / (BANK - SHORE)) * 2; // runs on under the bank's uneven edge
+    for (let x = 0; x < W; x++) {
+      const i = Math.min(2, Math.floor(t + (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16));
+      c.set(x, y, ["#252947", "#1a1c2c", "#141523"][i]);
+    }
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.floor(r() * W), y = SHORE + 2 + Math.floor(r() * (BANK - SHORE - 3));
+    c.rect(x, y, 2 + Math.floor(r() * 4), 1, "#29366f");
+  }
+  // the moon's path on it
+  for (let y = SHORE + 1, n = 0; y < BANK - 1; y += 2, n++) {
+    const w = [6, 4, 7, 3, 5, 2][n % 6];
+    c.rect(75 - (w >> 1) + (n % 2 ? 1 : -1), y, w, 1, n < 2 ? "#94b0c2" : "#566c86");
+  }
+
+  // lily pads, and a small one in flower
+  for (const [x, y] of PADS) {
+    c.rect(x + 1, y, 5, 1, "#38b764");
+    c.rect(x, y + 1, 7, 1, "#257179");
+    c.set(x + 3, y, "#257179");
+  }
+  c.rect(67, 37, 4, 1, "#257179");
+  c.set(69, 36, "#f4f4f4");
+  c.set(70, 36, "#b13e53");
+
+  // the near bank, with grass standing against the water
+  for (let x = 0; x < W; x++) {
+    const g = BANK + Math.round(Math.sin(x / 9));
+    for (let y = g; y < H; y++) c.set(x, y, y === g ? EDGE : INK);
+    const tall = r();
+    if (tall < 0.4) c.set(x, g - 1, INK);
+    if (tall < 0.14) c.set(x, g - 2, INK);
+  }
+
+  // a jetty from the left
+  c.rect(0, BANK - 4, 17, 1, "#5d275d");
+  c.rect(0, BANK - 3, 17, 1, "#482b60");
+  for (const x of [5, 14]) c.rect(x, BANK - 2, 1, 4, "#333c57");
+
+  // cattails at the right
+  for (const [x, top] of [[81, 27], [84, 23], [88, 29]]) {
+    c.rect(x, top, 1, BANK + 2 - top, "#333c57");
+    c.rect(x, top, 1, 4, "#5d275d");
+    c.set(x, top - 1, "#333c57");
+  }
+
+  c.save("pond");
 }

@@ -2,9 +2,11 @@
 // Departure Mono; the sky (art/make.mjs) is the layout's background image, and
 // the rail paints its own copy of the dusk, without the stars.
 // The layout gives each copy props { role }:
-//   rail   every space with its tabs, then the camp: moon, tent, the herder and
-//          the fire, with Claude's usage as gauges in the ground beneath it
-//   strip  the shown space's tabs as notched plates, the date and the time
+//   rail   every space with its tabs, then a scene (the camp or the pond; the moon
+//          turns to the next) with Claude's usage as gauges in the ground beneath it.
+//          The scenes answer a click, and show the agents: see Rail.fireside and Rail.pond
+//   strip  the shown space's tabs as notched plates, the date, the time, and toggles:
+//          lid sleep (macOS; yellow while closing the lid keeps the Mac awake) and the side panel
 //   pane   a pane's header on the glass
 //   side   the right panel (hidden until asked for): SYS, the machine as cell
 //          gauges, plus any pages a hidden .work.js beside this file adds
@@ -21,7 +23,10 @@ import { h_flex, v_flex } from "gpui-base";
 import { props, settings, spaces, agents, panes, run, exec, home, appHome, checking, layout, shared, setShared, nextCommand, setAgentOrder, openOverlay, closeOverlay, readTextFile, window as win } from "herdr";
 
 const ART = "mods/pixel/art";
-const CAMP = { file: `${ART}/camp-1.png`, w: 91, h: 66, fire: 59.5, floor: 38 }; // art px; art/make.mjs
+const CAMP = { w: 91, h: 66, fire: 59.5, floor: 38 }; // art px; art/make.mjs
+const SCENES = { camp: `${ART}/camp-2.png`, pond: `${ART}/pond-2.png` };
+const scene = () => (SCENES[shared("pixel.scene")] ? shared("pixel.scene") : "camp");
+const PADS = [[20, 33], [38, 37], [56, 32]]; // the pond's lily pads, as art/make.mjs paints them
 const FONT = "Departure Mono";
 const C = {
   white: "#f4f4f4",
@@ -80,9 +85,28 @@ const PROMPT = ["#....", ".#...", "..#..", ".#...", "#...."];
 const CURSOR = ["#..", "##.", "###", "##.", "#.."];
 const BRANCH = ["#...#", "#...#", "#..#.", "###..", "#....", "#...."];
 const SHEEP = [".wwww...", "wwwwwwhh", "wwwwwwhh", "wwwwww..", ".k..k..."];
+const FROG = [".y..y.", "gggggg", "gbbbbg", "g.gg.g"];
+const FISH = [".#.", "#w#", "#w#", ".#.", "#.#"];
 
 const PANEL = ["#########", "#.....#.#", "#.....#.#", "#.....#.#", "#.....#.#", "#.....#.#", "#########"];
 const CROSS = ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
+const LID = [".#######.", ".#.....#.", ".#.....#.", ".#.....#.", ".#######.", "#########"];
+
+// Lid sleep: `pmset -g` reads SleepDisabled without a password. Changing it tries
+// `sudo -n` first (silent when a sudoers rule allows exactly this command), else asks
+// for an administrator through macOS's own dialog. true = closing the lid keeps the Mac awake.
+async function readAwake() {
+  const r = await exec("/usr/bin/pmset", ["-g"], { timeout: 4000 });
+  const m = /SleepDisabled\s+(\d)/.exec(r.stdout ?? "");
+  return m ? m[1] === "1" : null;
+}
+async function setAwake(on) {
+  const v = on ? "1" : "0";
+  const quiet = await exec("/usr/bin/sudo", ["-n", "/usr/bin/pmset", "-a", "disablesleep", v], { timeout: 4000 }).catch(() => null);
+  if (quiet?.code === 0) return;
+  const cmd = `do shell script "/usr/bin/pmset -a disablesleep ${v}" with administrator privileges`;
+  await exec("/usr/bin/osascript", ["-e", cmd], { timeout: 120000 });
+}
 
 // ---- the side panel's state ---------------------------------------------------
 
@@ -154,6 +178,22 @@ function readLimits(raw) {
     .map(([key, v]) => ({ name: LIMITS[key] ?? key.slice(0, 2).toUpperCase(), used: Math.round(v.used_percentage) }));
 }
 
+// Claude Code's own cache of the plan's limits, in ~/.claude.json, as rows. It holds what the
+// status line is never sent: a weekly limit kept for one model, named here by that model.
+function readCache(raw) {
+  let data = null;
+  try {
+    data = JSON.parse(raw ?? "null");
+  } catch {
+    return [];
+  }
+  const list = data?.cachedUsageUtilization?.utilization?.limits;
+  if (!Array.isArray(list)) return [];
+  const now = Date.now();
+  const name = (l) => (l.kind === "weekly_all" ? "7D" : l.group !== "weekly" ? "5H" : String(l.scope?.model?.display_name ?? l.kind ?? "").slice(0, 2).toUpperCase());
+  return list.filter((l) => l && Number.isFinite(l.percent) && (!l.resets_at || Date.parse(l.resets_at) > now)).map((l) => ({ name: name(l), used: Math.round(l.percent) }));
+}
+
 // Stars over the camp, each blinking at its own pace. Decoration only.
 const STARS = [
   // across (0..1), down (px), size, colour, ms
@@ -201,6 +241,9 @@ function sparkFrames(rise, drift, wait) {
   for (let i = 0; i < wait; i++) list.push("");
   return list;
 }
+// Where the pond's fireflies hang, in art px.
+const FLIES = [[30, 22], [52, 25], [12, 29], [63, 20], [41, 30], [24, 24]];
+
 const SPARKS = [
   { frames: sparkFrames(11, 0.35, 9), ms: 130, colour: C.yellow },
   { frames: sparkFrames(8, -0.2, 21), ms: 170, colour: C.orange },
@@ -210,18 +253,19 @@ class Rail {
   init(_p, cx) {
     this.width = null; // the rail's width as the window measures it (zoom included)
     this.usage = [];
+    // The status line's file leads, being the fresher; the cache adds the limits it lacks.
+    const file = (path, rows) => readTextFile(`${home()}/${path}`).then(rows).catch(() => []);
     const read = (cx) =>
-      readTextFile(`${home()}/.claude/usage-limits.json`)
-        .then((raw) => {
-          const next = readLimits(raw);
-          if (JSON.stringify(next) !== JSON.stringify(this.usage)) {
-            this.usage = next;
-            cx.notify();
-          }
-        })
-        .catch(() => {});
+      Promise.all([file(".claude/usage-limits.json", readLimits), file(".claude.json", readCache)]).then(([sent, cached]) => {
+        const next = [...sent, ...cached.filter((c) => !sent.some((r) => r.name === c.name))];
+        if (JSON.stringify(next) !== JSON.stringify(this.usage)) {
+          this.usage = next;
+          cx.notify();
+        }
+      });
     read(cx);
     cx.timer.every(30000, read);
+    cx.timer.every(23000, (cx) => scene() === "pond" && this.splash(cx));
   }
 
   // A flame is a column standing on the logs whose height swings on its own clock.
@@ -229,12 +273,16 @@ class Rail {
     return div().absolute().left(x).bottom(base).w(3).h(from).bg(colour).loop("height", { from, to, period });
   }
 
-  // The camp at the rail's foot, with everything that moves in it.
-  camp(width) {
+  // The scene at the rail's foot. The moon is in every one, and a click on it turns to the next.
+  camp(width, name = scene()) {
     const k = width / CAMP.w;
     const height = Math.round(CAMP.h * k);
-    const fx = Math.round(CAMP.fire * k - 1.5); // the middle flame's left edge
-    const base = Math.round((CAMP.h - CAMP.floor) * k) + 2;
+    const list = agents() ?? [];
+    const busy = list.filter((a) => a.status === "working").length;
+    const waiting = list.some((a) => a.status === "blocked");
+    const names = Object.keys(SCENES);
+    // a box in art px
+    const box = (x, y, w, h) => div().absolute().left(x * k).top(y * k).w(w * k).h(h * k);
     return div()
       .relative()
       .flex_none()
@@ -242,36 +290,169 @@ class Rail {
       .h(height)
       .children(DUST.map(([x, y, colour]) => div().absolute().left(Math.round(x * width)).top(y).w(2).h(2).bg(colour)))
       .children(STARS.map(([x, y, size, colour, period]) => div().absolute().left(Math.round(x * width)).top(y).w(size).h(size).bg(colour).loop("opacity", { from: 0.1, to: 1, period })))
-      .child(div().absolute().left(0).top(0).w(width).h(height).child(image(CAMP.file).w(width).h(height)))
-      // the flames: red at the edges, orange, yellow at the heart
-      .child(this.flame(fx - 6, base, C.red, 3, 8, 410))
-      .child(this.flame(fx - 3, base, C.orange, 7, 15, 290))
-      .child(this.flame(fx, base, C.orange, 11, 22, 230))
-      .child(this.flame(fx + 3, base, C.orange, 6, 16, 330))
-      .child(this.flame(fx + 6, base, C.red, 3, 9, 370))
-      .child(this.flame(fx - 3, base, C.yellow, 3, 7, 250))
-      .child(this.flame(fx, base, C.yellow, 5, 12, 190))
-      .child(this.flame(fx + 3, base, C.yellow, 3, 8, 310))
-      .children(
-        SPARKS.map((s, i) =>
-          div()
-            .absolute()
-            .left(fx - 9 + i * 6)
-            .bottom(base + 20)
-            .w(60)
-            .h(s.frames.length * 3)
-            .overflow_hidden()
-            .font_family(FONT)
-            .text_size(4.7)
-            .line_height("3px")
-            .text_color(s.colour)
-            .frames(s.frames, s.ms),
-        ),
+      .child(div().absolute().left(0).top(0).w(width).h(height).child(image(SCENES[name]).w(width).h(height)))
+      .children(name === "pond" ? this.pond(k, box, busy, waiting) : this.fireside(k, box, busy, waiting))
+      .child(
+        own(box(67, 3, 17, 17))
+          .id("px-moon")
+          .cursor_pointer()
+          .on_click((_e, cx) => {
+            setShared("pixel.scene", names[(names.indexOf(name) + 1) % names.length]);
+            cx.notify();
+          }),
       )
       .child(this.gauges());
   }
 
-  // Claude's usage, as two cell gauges set into the ground.
+  // The orange "!" of a waiting tab, over whoever keeps watch in the scene.
+  alarm(box, x, y) {
+    return box(x, y, 0, 0).w(14).h(14).child(mark("blocked"));
+  }
+
+  // For `ms`, `this[key]` is `value`; then it is null again, unless something else took it.
+  briefly(key, value, ms, cx) {
+    this[key] = value;
+    cx.notify();
+    cx.timer.after(ms, (cx) => {
+      if (this[key] !== value) return;
+      this[key] = null;
+      cx.notify();
+    });
+  }
+
+  // The camp. The fire burns with the work: low with no agent working, high with three.
+  // A click stokes it, makes a sheep jump, or lights the lantern in the tent; the near
+  // sheep raises the alarm while a tab waits on you.
+  fireside(k, box, busy, waiting) {
+    const fx = Math.round(CAMP.fire * k - 1.5); // the middle flame's left edge
+    const base = Math.round((CAMP.h - CAMP.floor) * k) + 2;
+    const heat = (this.stoked ? 1.6 : 1) * (busy >= 3 ? 1.25 : busy ? 1 : 0.7);
+    const flame = (x, colour, from, to, period) => this.flame(x, base, colour, Math.round(from * heat), Math.round(to * heat), period);
+    const lit = Boolean(shared("pixel.lantern"));
+    const sheep = (id, x, y, rows, key) =>
+      own(div())
+        .id(id)
+        .absolute()
+        .left(x * k)
+        .top((y - (this.hop === id ? 5 : 0)) * k)
+        .transition("top", { duration: 130, easing: "ease-out" })
+        .cursor_pointer()
+        .on_click((_e, cx) => this.briefly("hop", id, 150, cx))
+        .child(sprite(rows, key, k));
+    return [
+      // the lantern: the tent's door, lit
+      ...(lit ? [box(34, 35, 3, 3).bg(C.yellow), box(35, 32, 1, 3).bg(C.orange), box(31, 38, 9, 1).bg("#ffcd7540")] : []),
+      own(box(27, 27, 17, 12)).id("px-tent").cursor_pointer().on_click((_e, cx) => {
+        setShared("pixel.lantern", !lit);
+        cx.notify();
+      }),
+      // the flames: red at the edges, orange, yellow at the heart
+      flame(fx - 6, C.red, 3, 8, 410),
+      flame(fx - 3, C.orange, 7, 15, 290),
+      flame(fx, C.orange, 11, 22, 230),
+      flame(fx + 3, C.orange, 6, 16, 330),
+      flame(fx + 6, C.red, 3, 9, 370),
+      flame(fx - 3, C.yellow, 3, 7, 250),
+      flame(fx, C.yellow, 5, 12, 190),
+      flame(fx + 3, C.yellow, 3, 8, 310),
+      ...SPARKS.map((s, i) =>
+        div()
+          .absolute()
+          .left(fx - 9 + i * 6)
+          .bottom(base + 20)
+          .w(60)
+          .h(s.frames.length * 3)
+          .overflow_hidden()
+          .font_family(FONT)
+          .text_size(4.7)
+          .line_height("3px")
+          .text_color(s.colour)
+          .frames(s.frames, s.ms),
+      ),
+      own(box(54, 27, 11, 14)).id("px-fire").cursor_pointer().on_click((_e, cx) => this.briefly("stoked", true, 4000, cx)),
+      sheep("px-sheep-far", 22, 34, SHEEP, { w: C.fog, h: C.slate, k: C.navy }),
+      sheep("px-sheep-near", 66, 33, SHEEP.map((r) => [...r].reverse().join("")), { w: C.white, h: C.fog, k: C.slate }),
+      ...(waiting ? [this.alarm(box, 67, 26)] : []),
+    ];
+  }
+
+  // A ring spreading on the pond from (x, y) in art px: drawn narrow, then told to widen and fade.
+  ripple(x, y, cx) {
+    const r = { id: (this.rings = (this.rings ?? 0) + 1), x, y, wide: false };
+    this.ripples = [...(this.ripples ?? []), r];
+    cx.notify();
+    cx.timer.after(40, (cx) => {
+      r.wide = true;
+      cx.notify();
+    });
+    cx.timer.after(900, (cx) => {
+      this.ripples = this.ripples.filter((o) => o !== r);
+      cx.notify();
+    });
+  }
+
+  // The frog leaps to the next pad: up, across, and down into a ripple.
+  leap(cx) {
+    this.pad = ((this.pad ?? 0) + 1) % PADS.length;
+    this.briefly("leaping", true, 140, cx);
+    const [x, y] = PADS[this.pad];
+    cx.timer.after(300, (cx) => this.ripple(x + 3, y + 2, cx));
+  }
+
+  // A fish jumps somewhere clear of the pads, and leaves a ripple where it lands.
+  splash(cx) {
+    if (this.fish) return;
+    const fish = { x: [30, 49, 64, 12][(this.jumps = (this.jumps ?? 0) + 1) % 4], up: false };
+    this.fish = fish;
+    cx.notify();
+    cx.timer.after(40, (cx) => {
+      fish.up = true;
+      cx.notify();
+    });
+    cx.timer.after(300, (cx) => {
+      fish.up = false;
+      cx.notify();
+    });
+    cx.timer.after(560, (cx) => {
+      this.fish = null;
+      this.ripple(fish.x + 1, 36, cx);
+    });
+  }
+
+  // The pond. A firefly is out for every agent working (one at least, six at most).
+  // A click on the water rings it, the frog leaps from pad to pad, and a fish jumps now
+  // and then (Rail.init); the frog raises the alarm while a tab waits on you.
+  pond(k, box, busy, waiting) {
+    const [px, py] = PADS[this.pad ?? 0];
+    const fish = this.fish;
+    const slow = (ms) => ({ duration: ms, easing: "ease-out" });
+    return [
+      // the water, as cells: a click rings the middle of its cell
+      ...Array.from({ length: 22 }, (_, i) => {
+        const x = (i % 11) * 8 + 2, y = 28 + Math.floor(i / 11) * 6;
+        return own(box(x, y, 8, 6)).id(`px-water-${i}`).on_click((_e, cx) => this.ripple(x + 4, y + 3, cx));
+      }),
+      ...FLIES.slice(0, Math.max(1, Math.min(FLIES.length, busy))).map(([x, y], i) => box(x, y, 0, 0).w(2).h(2).bg(i % 2 ? C.yellow : C.green).loop("opacity", { from: 0.05, to: 1, period: 1700 + i * 430 })),
+      ...(this.ripples ?? []).map((r) => {
+        const w = r.wide ? 15 : 2;
+        return box(r.x - w / 2, r.y, w, 1).id(`px-ring-${r.id}`).bg(C.fog).opacity(r.wide ? 0 : 0.9).transition("left", slow(800)).transition("width", slow(800)).transition("opacity", slow(800));
+      }),
+      ...(fish ? [div().id("px-fish").absolute().left(fish.x * k).top((fish.up ? 26 : 35) * k).transition("top", { duration: 250, easing: fish.up ? "ease-out" : "ease-in" }).child(sprite(FISH, { "#": C.fog, w: C.white }, k))] : []),
+      own(div())
+        .id("px-frog")
+        .absolute()
+        .left(px * k)
+        .top((py - 4 - (this.leaping ? 6 : 0)) * k)
+        .transition("left", slow(260))
+        .transition("top", slow(130))
+        .cursor_pointer()
+        .on_click((_e, cx) => this.leap(cx))
+        .child(sprite(FROG, { y: C.yellow, g: C.grass, b: C.green }, k)),
+      ...(waiting ? [this.alarm(box, px + 1, py - 10)] : []),
+    ];
+  }
+
+  // Claude's usage, as up to three cell gauges set into the ground.
   gauges() {
     if (!this.usage.length) return div();
     return v_flex()
@@ -281,7 +462,7 @@ class Rail {
       .bottom(16)
       .gap(8)
       .children(
-        this.usage.slice(0, 2).map(({ name, used }) => {
+        this.usage.slice(0, 3).map(({ name, used }) => {
           const lit = Math.max(used > 0 ? 1 : 0, Math.min(CELLS, Math.round((used / 100) * CELLS)));
           const colour = used >= 85 ? C.orange : used >= 60 ? C.yellow : C.green;
           return h_flex()
@@ -411,10 +592,19 @@ const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const clock = (d = new Date()) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
+const NAME = 64; // the narrowest a tab's name gets before the strip turns to pages
+const PLATE = 56; // a plate without its name: padding, mark, gaps
+const MORE = 34; // a count of hidden tabs at either end
+
 class Strip {
   init(_p, cx) {
     this.time = clock();
+    this.from = 0; // the first plate on the strip, once the tabs outgrow it
+    this.awake = null; // lid sleep: null until read, or off macOS
+    this.mac = win()?.platform === "macos" && !checking();
+    if (this.mac) this.readLid(cx);
     cx.timer.every(10000, (cx) => {
+      if (this.mac) this.readLid(cx);
       const next = clock();
       if (next !== this.time) {
         this.time = next;
@@ -423,9 +613,31 @@ class Strip {
     });
   }
 
+  readLid(cx) {
+    cx.spawn(async (cx) => {
+      const next = await readAwake().catch(() => null);
+      if (next !== this.awake) {
+        this.awake = next;
+        cx.notify();
+      }
+    });
+  }
+
+  flipLid(cx) {
+    if (this.awake === null || this.flipping) return;
+    this.flipping = true;
+    cx.spawn(async (cx) => {
+      try {
+        await setAwake(!this.awake);
+      } catch {}
+      this.flipping = false;
+      this.readLid(cx);
+    });
+  }
+
   // A plate with its top corners notched by one 2px step. The shown tab's plate is
   // yellow and open at the foot, so it runs into the pane below.
-  tab(s, t, all, room) {
+  tab(s, t, all, room, fixed) {
     const edge = t.active ? C.yellow : C.navy;
     return own(h_flex())
       .id(`px-st-${t.id}`)
@@ -447,7 +659,30 @@ class Strip {
       .child(div().absolute().right(0).top(2).bottom(0).w(2).bg(edge))
       .when(!t.active, (el) => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(C.navy)))
       .child(mark(t.status))
-      .child(text(tabLabel(t, all), t.active ? C.yellow : C.fog).max_w(room).truncate());
+      .child(text(tabLabel(t, all), t.active ? C.yellow : C.fog).when(fixed, (el) => el.w(room)).max_w(room).truncate());
+  }
+
+  // Moves the window of plates by `n` tabs, as far as there are tabs to show.
+  shift(n, cx) {
+    const next = Math.max(0, Math.min(this.last, this.from + n));
+    if (next === this.from) return;
+    this.from = next;
+    cx.notify();
+  }
+
+  // The end of a full strip: which way the hidden tabs lie and how many, orange when
+  // one of them is waiting on you. A click turns a whole page.
+  more(id, hidden, label, page) {
+    const colour = hidden.some((t) => t.status === "blocked") ? C.orange : hidden.length ? C.fog : C.navy;
+    return own(h_flex())
+      .id(id)
+      .flex_none()
+      .w(MORE)
+      .h(30)
+      .items_center()
+      .justify_center()
+      .when(hidden.length > 0, (el) => el.cursor_pointer().hover((st) => st.bg(C.hover)).on_click((_e, cx) => this.shift(page, cx)))
+      .child(text(label(hidden.length || ""), colour));
   }
 
   render() {
@@ -455,9 +690,25 @@ class Strip {
     const s = spaces().find((x) => x.active);
     const tabs = (s?.tabs ?? []).filter((t) => !t.settled);
     const d = new Date();
-    // Every tab stays on the strip: when they would not fit, their names give way evenly.
-    const free = (this.width ?? 1240) / zoom() - 8 - 40 - 12 - 170 - 42;
-    const room = Math.max(24, Math.min(190, Math.floor(free / Math.max(1, tabs.length)) - 56));
+    // Names give way evenly while every tab fits. Past a readable floor the strip shows
+    // whole plates only: a window of them between two counts of the tabs out of sight,
+    // moved by the wheel or the counts, and brought to the shown tab whenever it changes.
+    const free = (this.width ?? 1240) / zoom() - 8 - 40 - 12 - 198 - 42;
+    const full = Math.floor(free / (NAME + PLATE)) < tabs.length;
+    const span = full ? free - 2 * (MORE + 4) : free;
+    const fit = full ? Math.max(1, Math.floor(span / (NAME + PLATE))) : tabs.length;
+    const room = Math.max(24, Math.min(190, Math.floor(span / Math.max(1, fit)) - PLATE));
+    this.last = tabs.length - fit;
+    const at = tabs.findIndex((t) => t.active);
+    const seen = `${s?.id}:${tabs[at]?.id}:${tabs.length}:${fit}`;
+    let from = Math.max(0, Math.min(this.last, this.from));
+    if (at >= 0 && seen !== this.seen) {
+      this.seen = seen;
+      if (at < from) from = at;
+      else if (at >= from + fit) from = at - fit + 1;
+    }
+    this.from = from;
+    const plates = tabs.slice(from, from + fit).map((t) => this.tab(s, t, all, room, full));
     return h_flex()
       .id("px-strip")
       .relative()
@@ -471,7 +722,32 @@ class Strip {
         cx.notify();
       })
       .child(div().absolute().left(0).bottom(0).w_full().h(2).bg(C.navy))
-      .child(h_flex().flex_shrink(1).min_w(0).pl(8).gap(4).items_end().overflow_hidden().children(tabs.map((t) => this.tab(s, t, all, room))))
+      .child(
+        h_flex()
+          .id("px-strip-tabs")
+          .flex_shrink(1)
+          .min_w(0)
+          .pl(8)
+          .gap(4)
+          .items_end()
+          .overflow_hidden()
+          .when(full, (el) =>
+            el
+              .on_scroll_wheel((e, cx) => {
+                // One plate per 40px of travel, so a trackpad swipe does not fly past.
+                const d = Math.abs(e.delta.x) > Math.abs(e.delta.y) ? e.delta.x : e.delta.y;
+                if (e.touch_phase === "started") this.travel = 0;
+                this.travel = (this.travel ?? 0) - d;
+                const steps = Math.trunc(this.travel / 40);
+                if (!steps) return;
+                this.travel -= steps * 40;
+                this.shift(steps, cx);
+              })
+              .child(this.more("px-more-l", tabs.slice(0, from), (n) => `<${n}`, -fit)),
+          )
+          .children(plates)
+          .when(full, (el) => el.child(this.more("px-more-r", tabs.slice(from + fit), (n) => `${n}>`, fit))),
+      )
       .child(
         own(h_flex())
           .id("px-tab-new")
@@ -494,6 +770,7 @@ class Strip {
           .items_center()
           .child(text(`${DAYS[d.getDay()]} ${two(d.getDate())} ${MONTHS[d.getMonth()]}`, C.slate))
           .child(text(this.time, C.white))
+          .when(this.awake !== null, (el) => el.child(this.toggle("px-tg-lid", sprite(LID, { "#": this.awake ? C.yellow : C.slate }), (_e, cx) => this.flipLid(cx))))
           .child(this.toggle("px-tg-side", sprite(PANEL, { "#": layoutHides("pixel-side") ? C.slate : C.yellow }), togglePanel)),
       );
   }
@@ -870,7 +1147,7 @@ export default class Pixel extends View {
   render(cx) {
     if (this.role) return this.role.render(cx);
     if (props()?.role) return div().child(`pixel: no role "${props().role}"`);
-    // The gallery: every mark as a rail row, then the camp with sample gauges.
+    // The gallery: every mark as a rail row, then each scene with sample gauges.
     const rail = new Rail();
     rail.usage = [
       { name: "5H", used: 41 },
@@ -896,7 +1173,8 @@ export default class Pixel extends View {
           .w(272)
           .pt(16)
           .children(["working", "working", "done", "blocked", "idle", null].map((st, i) => rail.row(sample, fake(st, i), [])))
-          .child(rail.camp(272)),
+          .child(rail.camp(272, "camp"))
+          .child(rail.camp(272, "pond")),
       )
       .children(PAGES.map((name) => v_flex().flex_none().w(300).px(14).children(side.rows(name))));
   }
