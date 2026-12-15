@@ -60,6 +60,15 @@ machine. The same step installs session resume: Claude Code hooks record which s
 each Herdr terminal runs, and a managed block in `~/.zshrc` / `~/.bashrc` reopens it with
 `claude --resume` when the terminal comes back as a plain shell after a reboot.
 
+It also installs `/split`: typed in a Claude Code chat inside a Herdr terminal, it copies
+the chat into a new terminal of the same space (`claude --resume <id> --fork-session`) and
+leaves the original as it is, then shows the copy. `/split <text>` gives the copy a first
+prompt, `/split -b` keeps the app on the original, and `/split -w` puts the copy in its
+own git worktree, so the two chats do not share files (a worktree starts from the last
+commit, without uncommitted changes). A hook takes the
+prompt before it reaches the model, so a split costs no turn; the `split` skill is there
+because Claude Code rejects a slash command it does not know before hooks run.
+
 ## Notes
 
 - Codex profiles: `codex --profile deep-review`, `codex --oss --local-provider lmstudio`.

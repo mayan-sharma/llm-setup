@@ -8,6 +8,9 @@ import { PAYLOAD, adapterHome, sharedToolsDir } from './adapters.mjs';
 
 export const HERDR_PAYLOAD = path.join(PAYLOAD, 'herdr-app');
 export const RESUME_TOOL = 'herdr-app-resume.mjs';
+export const SPLIT_TOOL = 'herdr-split.mjs';
+// Payload folders that hold helper tools, not files for the app's own folder.
+const TOOL_DIRS = new Set(['resume', 'split']);
 const BEGIN = '# >>> llm-setup: herdr-app resume >>>';
 const END = '# <<< llm-setup: herdr-app resume <<<';
 
@@ -30,12 +33,12 @@ export function herdrAppHome() {
   return candidates.find(dir => existsSync(dir)) ?? null;
 }
 
-// Layouts, themes and mods: every payload file except the resume tool.
+// Layouts, themes and mods: every payload file except the helper tools.
 export function herdrAppFiles() {
   if (!existsSync(HERDR_PAYLOAD)) return [];
   return walk(HERDR_PAYLOAD)
     .map(file => ({ file, rel: path.relative(HERDR_PAYLOAD, file) }))
-    .filter(({ rel }) => rel.split(path.sep)[0] !== 'resume');
+    .filter(({ rel }) => !TOOL_DIRS.has(rel.split(path.sep)[0]));
 }
 
 // The shell block: at the first prompt of a recovered terminal, reopen the
@@ -84,15 +87,16 @@ function withBlock(text, block) {
   return `${text.replace(/\n*$/, '')}\n\n${block}\n`;
 }
 
-// Claude Code settings: our two hook entries, everything else untouched.
-function withHooks(settings, tool) {
+// Claude Code settings: our own hook entries, everything else untouched.
+// entries: [event, tool path, argument]; an entry of ours is one that names the tool.
+function withHooks(settings, entries) {
   const next = structuredClone(settings);
   next.hooks ??= {};
-  for (const [event, action] of [['SessionStart', 'record'], ['SessionEnd', 'end']]) {
-    const entry = { hooks: [{ type: 'command', command: `node "${tool}" ${action}`, timeout: 10 }] };
+  for (const [event, tool, action] of entries) {
+    const command = `node "${tool}"${action ? ` ${action}` : ''}`;
     const list = (next.hooks[event] ?? []).filter(group =>
-      !(group.hooks ?? []).some(hook => String(hook.command ?? '').includes(RESUME_TOOL)));
-    next.hooks[event] = [...list, entry];
+      !(group.hooks ?? []).some(hook => String(hook.command ?? '').includes(path.basename(tool))));
+    next.hooks[event] = [...list, { hooks: [{ type: 'command', command, timeout: 10 }] }];
   }
   return next;
 }
@@ -112,15 +116,24 @@ export function installHerdr({ installFile, targets }) {
   if (!existsSync(toolSrc) || !claude) return notes;
   const tool = path.join(sharedToolsDir(), RESUME_TOOL);
   installFile(toolSrc, tool, `~/.agents/tools/${RESUME_TOOL}`);
+  const hooks = [['SessionStart', tool, 'record'], ['SessionEnd', tool, 'end']];
+
+  // /split: the hook that forks a chat into a new terminal (its skill makes the name known).
+  const splitSrc = path.join(HERDR_PAYLOAD, 'split', SPLIT_TOOL);
+  if (existsSync(splitSrc)) {
+    const split = path.join(sharedToolsDir(), SPLIT_TOOL);
+    installFile(splitSrc, split, `~/.agents/tools/${SPLIT_TOOL}`);
+    hooks.push(['UserPromptSubmit', split, '']);
+  }
 
   const settingsFile = path.join(adapterHome(claude), 'settings.json');
   let settings = {};
   if (existsSync(settingsFile)) {
     try { settings = JSON.parse(readFileSync(settingsFile, 'utf8')); }
-    catch { console.log('skip     claude:settings.json (not valid JSON; resume hooks not added)'); settings = null; }
+    catch { console.log('skip     claude:settings.json (not valid JSON; herdr hooks not added)'); settings = null; }
   }
-  if (settings) installFile(`${JSON.stringify(withHooks(settings, tool), null, 2)}\n`, settingsFile,
-    'claude:settings.json (herdr resume hooks)', { content: true });
+  if (settings) installFile(`${JSON.stringify(withHooks(settings, hooks), null, 2)}\n`, settingsFile,
+    'claude:settings.json (herdr hooks)', { content: true });
 
   if (process.platform === 'win32') {
     notes.push('Herdr resume: the shell block is not written on Windows yet; sessions are recorded but not reopened.');
