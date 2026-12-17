@@ -1,0 +1,16 @@
+socratic-tutor
+
+Vendored verbatim from janestreet/agent_skills
+https://github.com/janestreet/agent_skills
+(socratic-tutor/, master branch @ 45a7e47ad18b, fetched 2026-12-16)
+
+License: MIT. Copyright (c) 2026 Jane Street Group, LLC.
+The full license text is in LICENSE.
+
+socratic-tutor runs an ongoing tutoring session: a diagnostic to place the
+user, a 0-5 skill map per subskill, one question at a time, strict level
+promotion with spaced review, and a final mixed assessment. It refuses to
+start on one-off "explain X" questions.
+
+Changes in this copy: none to SKILL.md. agents/openai.yaml and this NOTICE
+were added for Codex display metadata and attribution.
