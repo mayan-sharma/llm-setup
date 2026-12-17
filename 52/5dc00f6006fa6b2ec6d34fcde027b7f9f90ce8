@@ -1,0 +1,25 @@
+home/skills/socratic-tutor/agents/openai.yaml
+  s_f719d3aa8294f0::t_f784c30d3f25d3 1-3
+home/skills/socratic-tutor/SKILL.md
+  s_f719d3aa8294f0::t_f784c30d3f25d3 1-102
+home/skills/socratic-tutor/NOTICE
+  s_f719d3aa8294f0::t_f784c30d3f25d3 1-16
+home/skills/socratic-tutor/LICENSE
+  s_f719d3aa8294f0::t_f784c30d3f25d3 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "525dc00f6006fa6b2ec6d34fcde027b7f9f90ce8",
+  "prompts": {},
+  "sessions": {
+    "s_f719d3aa8294f0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a51651e-7109-45ea-b867-fefa92871994",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
