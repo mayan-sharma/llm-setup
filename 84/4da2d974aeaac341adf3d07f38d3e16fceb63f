@@ -1,0 +1,25 @@
+README.md
+  s_809490fc854c1c::t_366dc2623e6278 53-58
+adapters/README.md
+  s_809490fc854c1c::t_cbe5c7d1275482 35
+adapters/claude.json
+  s_809490fc854c1c::t_8f4d55786464a5 10-28
+scripts/install.mjs
+  s_809490fc854c1c::t_20e5fe5d8a5ccf 167-184,238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "844da2d974aeaac341adf3d07f38d3e16fceb63f",
+  "prompts": {},
+  "sessions": {
+    "s_809490fc854c1c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfe25f65-e8fe-4419-b19d-c9f369e4569c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
