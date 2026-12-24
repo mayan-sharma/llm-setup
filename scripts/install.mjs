@@ -164,6 +164,24 @@ function installExtraFiles(adapter, home) {
   }
 }
 
+// JSON settings are shared with the harness and the machine: set only the values the
+// adapter declares (object values merge one level deep) and keep everything else.
+function installSettings(adapter, home) {
+  if (!adapter.settings) return;
+  const { file, values } = adapter.settings;
+  const dest = path.join(home, file);
+  let settings = {};
+  if (existsSync(dest)) {
+    try { settings = JSON.parse(readFileSync(dest, 'utf8')); }
+    catch { console.log(`skip     ${adapter.name}:${file} (not valid JSON; settings not merged)`); return; }
+  }
+  for (const [key, value] of Object.entries(values)) {
+    const isObject = value && typeof value === 'object' && !Array.isArray(value);
+    settings[key] = isObject ? { ...settings[key], ...value } : value;
+  }
+  installFile(`${JSON.stringify(settings, null, 2)}\n`, dest, `${adapter.name}:${file} (managed settings)`, { content: true });
+}
+
 function installPrivateSkills(adapter, home) {
   if (adapter.skills !== 'private') return; // shared adapters rely on ~/.agents/skills
   const skillsSrc = path.join(PAYLOAD, 'skills');
@@ -217,6 +235,7 @@ for (const adapter of targets) {
   console.log(`--- ${adapter.displayName} (${home}) ---`);
   installInstructions(adapter, home);
   installExtraFiles(adapter, home);
+  installSettings(adapter, home);
   installPrivateSkills(adapter, home);
   installAgents(adapter, home);
   try {

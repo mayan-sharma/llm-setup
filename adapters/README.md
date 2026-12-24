@@ -32,6 +32,7 @@ any harness.
 | `agents` | Optional. Subdirectory of `<home>` receiving `home/agents/*.md` subagent personas (Claude Code: `agents`). Omit for harnesses with no subagent concept — the payload is skipped. |
 | `instructions` | `file` to write in `<home>`; `mode` is `copy` (verbatim `AGENTS.md`) or `import-agents` (generate a file that imports the canonical `AGENTS.md`). |
 | `extraFiles` | Payload files copied verbatim into `<home>` (e.g. Codex `config.toml` profiles). Paths are relative to `home/`. |
+| `settings` | Optional. `file` (JSON, relative to `<home>`) and the `values` to set in it. Object values merge one level deep; every other key on the machine is kept. |
 | `mcp` | MCP registration method: `codex-cli`, `claude-cli`, or `none`. |
 | `restartNote` | Printed after install so the user knows to reload that harness. |
 

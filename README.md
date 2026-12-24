@@ -50,6 +50,12 @@ for cross-harness portability and runs on every `push` and `verify`. Re-running 
 safe — differing destination files are first backed up under
 `.bootstrap-backups/<timestamp>/`. Restart each affected harness afterward.
 
+## Claude Code skill settings
+
+`adapters/claude.json` sets `skillOverrides` in `~/.claude/settings.json`: the listed skills
+run only when typed as `/name`, so Claude does not pick them on its own. Change the list
+there; a value changed only in `/skills` is overwritten by the next install.
+
 ## Herdr app
 
 `home/herdr-app/` holds personal Herdr desktop app layouts, themes and mods, installed

@@ -7,6 +7,25 @@
   "agents": "agents",
   "instructions": { "file": "CLAUDE.md", "mode": "import-agents" },
   "extraFiles": [],
+  "settings": {
+    "file": "settings.json",
+    "values": {
+      "skillOverrides": {
+        "design-taste": "user-invocable-only",
+        "discussion-loop": "user-invocable-only",
+        "gauntlet-loop": "user-invocable-only",
+        "grilling": "user-invocable-only",
+        "humanizer": "user-invocable-only",
+        "implementation-loop": "user-invocable-only",
+        "reverse-engineer-anything": "user-invocable-only",
+        "security-audit": "user-invocable-only",
+        "security-scan-loop": "user-invocable-only",
+        "skill-distill": "user-invocable-only",
+        "skill-inspector": "user-invocable-only",
+        "socratic-tutor": "user-invocable-only"
+      }
+    }
+  },
   "mcp": "claude-cli",
   "restartNote": "Restart Claude Code to reload skills and instructions."
 }
