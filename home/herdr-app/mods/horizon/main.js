@@ -412,7 +412,7 @@ class Strip {
           .text_size(15)
           .text_color(C.bone4)
           .hover((st) => st.text_color(C.bone))
-          .on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
+          .on_click(() => openOverlay({ mod: "agent-menu", kind: "popup", width: 250, height: 330 }))
           .child("+"),
       )
       .child(div().flex_1().min_w(12))

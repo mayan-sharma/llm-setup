@@ -400,7 +400,7 @@ class Strip {
           .id("as-tab-new")
           .flex_none()
           .cursor_pointer()
-          .on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
+          .on_click(() => openOverlay({ mod: "agent-menu", kind: "popup", width: 250, height: 330 }))
           .child(t("     "))
           .child(t(" [+] ", C.dim).hover((st) => st.text_color(C.bone)))
           .child(t("-----", C.faint)),

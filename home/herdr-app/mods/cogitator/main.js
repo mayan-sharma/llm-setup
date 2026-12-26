@@ -213,7 +213,7 @@ export default class Cogitator extends View {
       .when(Boolean(space), (el) =>
         el.child(h_flex().flex_shrink(1).min_w(0).gap(4).items_center().children(space.tabs.map(tab))),
       )
-      .child(key("cg-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .child(key("cg-new", "+", () => openOverlay({ mod: "agent-menu", kind: "popup", width: 250, height: 330 })))
       .child(div().flex_1())
       .child(key("cg-strat", "◈", (_e, cx) => cx.spawn(() => deploy())))
       .child(key("cg-rites", "≡", () => run("app.palette")))

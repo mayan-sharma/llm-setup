@@ -693,7 +693,7 @@ class Strip {
     // Names give way evenly while every tab fits. Past a readable floor the strip shows
     // whole plates only: a window of them between two counts of the tabs out of sight,
     // moved by the wheel or the counts, and brought to the shown tab whenever it changes.
-    const free = (this.width ?? 1240) / zoom() - 8 - 40 - 12 - 198 - 42;
+    const free = (this.width ?? 1240) / zoom() - 8 - 64 - 12 - 198 - 42;
     const full = Math.floor(free / (NAME + PLATE)) < tabs.length;
     const span = full ? free - 2 * (MORE + 4) : free;
     const fit = full ? Math.max(1, Math.floor(span / (NAME + PLATE))) : tabs.length;
@@ -752,13 +752,13 @@ class Strip {
         own(h_flex())
           .id("px-tab-new")
           .flex_none()
-          .w(40)
+          .w(64)
           .h(30)
           .items_center()
           .justify_center()
           .cursor_pointer()
-          .on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))
-          .child(text("+", C.slate, 16.5).hover((st) => st.text_color(C.yellow))),
+          .on_click(() => openOverlay({ mod: "agent-menu", kind: "popup", width: 250, height: 330 }))
+          .child(text("+ NEW", C.fog).hover((st) => st.text_color(C.yellow))),
       )
       .child(div().flex_1().min_w(12))
       .child(
