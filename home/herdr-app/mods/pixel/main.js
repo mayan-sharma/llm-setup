@@ -1036,7 +1036,8 @@ class SideTabs {
     });
   }
 
-  // A notched plate, yellow when its page is on screen; a count beside the name when something there needs you.
+  // A notched plate, yellow when its page is on screen; an orange dot in its corner when something
+  // there needs you. The dot takes no width, so the close button always has its place.
   plate(name) {
     const on = page() === name;
     const edge = on ? C.yellow : C.navy;
@@ -1056,7 +1057,7 @@ class SideTabs {
       .child(div().absolute().right(0).top(2).bottom(0).w(2).bg(edge))
       .when(!on, (el) => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(C.navy)))
       .child(text(name.toUpperCase(), on ? C.yellow : C.slate))
-      .when(n > 0, (el) => el.child(text(n, C.orange)));
+      .when(n > 0, (el) => el.child(div().absolute().right(4).top(4).w(4).h(4).bg(C.orange)));
   }
 
   render() {
@@ -1072,7 +1073,7 @@ class SideTabs {
       .child(div().absolute().left(0).bottom(0).w_full().h(2).bg(C.navy))
       .children(PAGES.map((name) => this.plate(name)))
       .child(div().flex_1())
-      .child(div().flex_none().h(28).pr(14).child(action("px-side-close", "x", togglePanel).h(28).flex().items_center()));
+      .child(div().flex_none().h(28).pr(8).child(div().id("px-side-close").h(28).px(6).flex().items_center().cursor_pointer().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(togglePanel).child(text("x", C.white, 14).hover((s) => s.text_color(C.yellow)))));
   }
 }
 
