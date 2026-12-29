@@ -9,6 +9,7 @@ From any project:
     x, sr = mc.speech('kokoro', 'Hello there', voice='af_heart', speed=1.0, lang='en-us')
     x, sr = mc.speech('chatterbox-multilingual', text, seed=7, language_id='hi', audio_prompt_path=ref, exaggeration=0.5)
     r = mc.transcribe('whisper-large-v3', 'clip.wav', language='en', word_timestamps=True, beam_size=5)
+    m, sr, info = mc.music('ace-step-turbo', 'solo bansuri over a tanpura drone', seed=7, duration=20, keyscale='D minor')
     e = mc.embed('clap', texts=['rain on a tin roof'], audio=[x48k])
 
 Keyword arguments go straight to the library call (Kokoro.create, model.generate, WhisperModel.transcribe, ...).
@@ -102,6 +103,22 @@ def speech(model, text, *, seed=None, load=None, **options):
     r = _post('/v1/audio/speech', {'model': model, 'input': text, 'seed': seed, 'load': load or {}, 'options': options})
     wavs = [_dec(a) for a in r['audio']]
     return (wavs if isinstance(text, list) else wavs[0]), r['sample_rate']
+
+
+def music(model, caption='', *, seed=None, load=None, **options):
+    """-> (samples, sample_rate, info). Samples are float32, shaped (frames, channels) when numpy is present, or None
+    for task_type='understand'. info: seed, metadata and audio_codes of the language model, time.
+    Options are ACE-Step's GenerationParams (see engines.AceStep): lyrics, bpm, keyscale, timesignature, duration,
+    task_type, src_audio, reference_audio, audio_cover_strength, cover_noise_strength, thinking, ..."""
+    for k in ('src_audio', 'reference_audio'):
+        if options.get(k):
+            options[k] = str(Path(options[k]).resolve())
+    r = _post('/v1/audio/music', {'model': model, 'seed': seed, 'load': load or {},
+                                  'options': dict(options, caption=caption)})
+    x = _dec(r['audio']) if r.get('audio') else None
+    if x is not None and hasattr(x, 'reshape'):
+        x = x.reshape(-1, r['channels'])
+    return x, r['sample_rate'], r['info']
 
 
 def transcribe(model, audio, *, load=None, **options):

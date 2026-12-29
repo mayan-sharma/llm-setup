@@ -14,6 +14,7 @@ Endpoints (JSON in; audio is base64 little-endian float32):
   GET  /health                       loaded models and worker processes
   GET  /v1/models                    the registry
   POST /v1/audio/speech              {model, input: str|[str], seed?, load?, options?} -> {sample_rate, audio: [b64]}
+  POST /v1/audio/music               {model, seed?, load?, options?} -> {sample_rate, channels, audio: b64 interleaved, info}
   POST /v1/audio/transcriptions      {model, file: path | audio: b64 16 kHz, load?, options?} -> {language, segments}
   POST /v1/embeddings                {model, input?: [str], audio?: [b64 48 kHz], load?} -> {text, audio, logit_scale}
   POST /v1/unload                    {model?} unload one model (all load variants) or everything
@@ -202,7 +203,8 @@ class Manager:
 
 
 MANAGER = Manager()
-ROUTES = {'/v1/audio/speech': 'speech', '/v1/audio/transcriptions': 'transcribe', '/v1/embeddings': 'embed'}
+ROUTES = {'/v1/audio/speech': 'speech', '/v1/audio/music': 'music',
+          '/v1/audio/transcriptions': 'transcribe', '/v1/embeddings': 'embed'}
 
 
 class Handler(BaseHTTPRequestHandler):

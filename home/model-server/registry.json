@@ -4,11 +4,15 @@
     "kokoro": { "engine": "Kokoro", "runtime": "kokoro", "vram_gb": 0 },
     "chatterbox": { "engine": "Chatterbox", "runtime": "speech", "vram_gb": 4 },
     "chatterbox-multilingual": { "engine": "Chatterbox", "runtime": "speech", "vram_gb": 4.5 },
+    "chatterbox-hindi": { "engine": "ChatterboxTakes", "runtime": "speech", "vram_gb": 6, "_doc": "Chatterbox Multilingual V3 Hindi; a list of texts is one batch" },
     "qwen3-tts-voicedesign": { "engine": "QwenTTS", "runtime": "qwen-tts", "vram_gb": 6 },
     "qwen3-tts-base": { "engine": "QwenTTS", "runtime": "qwen-tts", "vram_gb": 6 },
     "whisper-large-v3": { "engine": "Whisper", "runtime": "speech", "vram_gb": 3.5 },
     "whisper-small.en": { "engine": "Whisper", "runtime": "speech", "vram_gb": 1 },
     "whisper-*": { "engine": "Whisper", "runtime": "speech", "vram_gb": 3.5, "_doc": "any other faster-whisper size, e.g. whisper-distil-large-v3" },
-    "clap": { "engine": "Clap", "runtime": "speech", "process": "clap", "vram_gb": 0 }
+    "ace-step-turbo": { "engine": "AceStep", "runtime": "ace-step", "vram_gb": 9 },
+    "ace-step-xl-turbo": { "engine": "AceStep", "runtime": "ace-step", "vram_gb": 12.5 },
+    "clap": { "engine": "Clap", "runtime": "speech", "process": "clap", "vram_gb": 0 },
+    "phones-espeak": { "engine": "PhoneCTC", "runtime": "speech", "process": "phones", "vram_gb": 0, "_doc": "phone probabilities every 10 ms, for alignment" }
   }
 }

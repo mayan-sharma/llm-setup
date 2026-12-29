@@ -3,7 +3,7 @@
 One JSON request per stdin line; each answer is ONE stdout line prefixed "@@MS ". Anything a library prints goes to
 stderr (the worker's log). Models load on first use and stay until server.py sends "unload".
 
-Requests: {"op": "speech"|"transcribe"|"embed"|"unload"|"ping", "key": instance key, "model": id, "engine": class,
+Requests: {"op": "speech"|"music"|"transcribe"|"embed"|"unload"|"ping", "key": instance key, "model": id, "engine": class,
            "load": {...}, ...}. Audio travels as base64 little-endian float32.
 """
 import base64
@@ -49,6 +49,10 @@ def handle(req):
     if op == 'transcribe':
         audio = req['file'] if req.get('file') else f32_in(req['audio'])
         return {'ok': True, **m.transcribe(audio, req.get('options') or {})}
+    if op == 'music':
+        wav, sr, info = m.music(req.get('options') or {}, req.get('seed'))
+        audio = {'audio': f32_out(wav), 'channels': int(wav.shape[1])} if wav is not None else {'audio': None}
+        return {'ok': True, 'sample_rate': int(sr), **audio, 'info': info}
     if op == 'embed':
         audios = [f32_in(a) for a in (req.get('audio') or [])]
         return {'ok': True, **m.embed(req.get('input') or [], audios)}
