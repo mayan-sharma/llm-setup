@@ -1,0 +1,69 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Shepherd",
+  "titlebar": "none",
+  "traffic_lights": [14, 12],
+  "preview": "layouts/shepherd.png",
+  "theme": "shepherd",
+  "background": "#8bbb52",
+  "font": "JetBrains Mono",
+  "font_size": 13,
+  "ui_font": "Averia Serif Libre",
+  "terminal_padding": [12, 14],
+  "resizable": false,
+  "children": [
+    {
+      "id": "shepherd-bar",
+      "type": "block",
+      "size": { "px": 38 },
+      "window_drag": true,
+      "content": { "mod": "shepherd", "props": { "role": "bar" } }
+    },
+    {
+      "id": "shepherd-deck",
+      "type": "row",
+      "divider": { "width": 1, "color": "border", "hover": "accent" },
+      "children": [
+        {
+          "id": "shepherd-meadow",
+          "type": "block",
+          "size": { "weight": 1 },
+          "min": 220,
+          "content": { "mod": "shepherd", "props": { "role": "meadow" } }
+        },
+        {
+          "id": "shepherd-dock",
+          "type": "column",
+          "hidden": true,
+          "size": { "weight": 2 },
+          "min": 320,
+          "resizable": false,
+          "children": [
+            {
+              "id": "shepherd-dock-strip",
+              "type": "block",
+              "size": { "px": 40 },
+              "content": { "mod": "shepherd", "props": { "role": "dock" } }
+            },
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 6,
+                  "radius": 4,
+                  "background": "background",
+                  "border": { "width": 1, "color": "border" },
+                  "focus": { "width": 1, "color": "accent" },
+                  "header": { "content": { "mod": "pane" }, "height": 30, "position": "top", "reveal": "always" }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

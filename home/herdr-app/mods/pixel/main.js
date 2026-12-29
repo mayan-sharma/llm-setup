@@ -3,7 +3,8 @@
 // the rail paints its own copy of the dusk, without the stars.
 // The layout gives each copy props { role }:
 //   rail   every space with its tabs, then a scene (the camp or the pond; the moon
-//          turns to the next) with Claude's usage as gauges in the ground beneath it.
+//          turns to the next) with each LLM service's plan limits
+//          (limits.mjs) as gauges in the ground beneath it.
 //          The scenes answer a click, and show the agents: see Rail.fireside and Rail.pond
 //   strip  the shown space's tabs as notched plates, the date, the time, and toggles:
 //          lid sleep (macOS; yellow while closing the lid keeps the Mac awake) and the side panel
@@ -20,7 +21,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, settings, spaces, agents, panes, run, exec, home, appHome, checking, layout, shared, setShared, nextCommand, setAgentOrder, openOverlay, closeOverlay, readTextFile, window as win } from "herdr";
+import { props, settings, spaces, agents, panes, run, exec, home, appHome, checking, layout, shared, setShared, nextCommand, setAgentOrder, openOverlay, closeOverlay, window as win } from "herdr";
 
 const ART = "mods/pixel/art";
 const CAMP = { w: 91, h: 66, fire: 59.5, floor: 38 }; // art px; art/make.mjs
@@ -161,38 +162,8 @@ function tabMenu(s, t) {
 // ---- rail ------------------------------------------------------------------
 
 const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
-const LIMITS = { five_hour: "5H", seven_day: "7D", seven_day_opus: "OP", seven_day_sonnet: "SN" };
-const CELLS = 12;
-
-// The file the Claude Code status line saves, as rows. A limit whose window has started over is left out.
-function readLimits(raw) {
-  let data = null;
-  try {
-    data = JSON.parse(raw ?? "null");
-  } catch {
-    return [];
-  }
-  const now = Date.now();
-  return Object.entries(data?.limits ?? {})
-    .filter(([, v]) => v && Number.isFinite(v.used_percentage) && (!v.resets_at || v.resets_at * 1000 > now))
-    .map(([key, v]) => ({ name: LIMITS[key] ?? key.slice(0, 2).toUpperCase(), used: Math.round(v.used_percentage) }));
-}
-
-// Claude Code's own cache of the plan's limits, in ~/.claude.json, as rows. It holds what the
-// status line is never sent: a weekly limit kept for one model, named here by that model.
-function readCache(raw) {
-  let data = null;
-  try {
-    data = JSON.parse(raw ?? "null");
-  } catch {
-    return [];
-  }
-  const list = data?.cachedUsageUtilization?.utilization?.limits;
-  if (!Array.isArray(list)) return [];
-  const now = Date.now();
-  const name = (l) => (l.kind === "weekly_all" ? "7D" : l.group !== "weekly" ? "5H" : String(l.scope?.model?.display_name ?? l.kind ?? "").slice(0, 2).toUpperCase());
-  return list.filter((l) => l && Number.isFinite(l.percent) && (!l.resets_at || Date.parse(l.resets_at) > now)).map((l) => ({ name: name(l), used: Math.round(l.percent) }));
-}
+const CELLS = 6;
+const STALE = 3600000; // a reading older than this is dimmed
 
 // Stars over the camp, each blinking at its own pace. Decoration only.
 const STARS = [
@@ -253,18 +224,22 @@ class Rail {
   init(_p, cx) {
     this.width = null; // the rail's width as the window measures it (zoom included)
     this.usage = [];
-    // The status line's file leads, being the fresher; the cache adds the limits it lacks.
-    const file = (path, rows) => readTextFile(`${home()}/${path}`).then(rows).catch(() => []);
+    // Asked every two minutes. A service that did not answer keeps its last reading, which dims with age.
     const read = (cx) =>
-      Promise.all([file(".claude/usage-limits.json", readLimits), file(".claude.json", readCache)]).then(([sent, cached]) => {
-        const next = [...sent, ...cached.filter((c) => !sent.some((r) => r.name === c.name))];
-        if (JSON.stringify(next) !== JSON.stringify(this.usage)) {
-          this.usage = next;
-          cx.notify();
-        }
+      cx.spawn(async (cx) => {
+        const { stdout } = await exec("node", [`${appHome()}/mods/pixel/limits.mjs`], { timeout: 25000 }).catch(() => ({ stdout: "[]" }));
+        let next = [];
+        try {
+          next = JSON.parse(stdout);
+        } catch {}
+        const names = ["CLAUDE", "CODEX", "GROK", "AGY", ...next.map((s) => s.name)];
+        this.usage = [...new Set(names)].map((name) => next.find((s) => s.name === name) ?? this.usage.find((s) => s.name === name)).filter(Boolean);
+        cx.notify();
       });
-    read(cx);
-    cx.timer.every(30000, read);
+    if (!checking()) {
+      read(cx);
+      cx.timer.every(120000, read);
+    }
     cx.timer.every(23000, (cx) => scene() === "pond" && this.splash(cx));
   }
 
@@ -452,32 +427,48 @@ class Rail {
     ];
   }
 
-  // Claude's usage, as up to three cell gauges set into the ground.
+  // Plan limits, set into the ground: a service a row, two windows to a row, five rows at most.
   gauges() {
-    if (!this.usage.length) return div();
+    const now = Date.now();
+    const rows = this.usage
+      .map((s) => ({ ...s, windows: s.windows.filter((w) => !w.resets || w.resets > now) }))
+      .flatMap(({ name, windows }) => Array.from({ length: Math.ceil(windows.length / 2) }, (_, i) => ({ name: i ? "" : name, pair: windows.slice(i * 2, i * 2 + 2) })))
+      .slice(0, 5);
+    if (!rows.length) return div();
+    const [bottom, gap] = rows.length > 4 ? [4, 1] : rows.length > 3 ? [7, 4] : [14, 8];
     return v_flex()
       .absolute()
       .left(16)
       .right(16)
-      .bottom(16)
-      .gap(8)
+      .bottom(bottom)
+      .gap(gap)
       .children(
-        this.usage.slice(0, 3).map(({ name, used }) => {
-          const lit = Math.max(used > 0 ? 1 : 0, Math.min(CELLS, Math.round((used / 100) * CELLS)));
-          const colour = used >= 85 ? C.orange : used >= 60 ? C.yellow : C.green;
-          return h_flex()
-            .gap(10)
+        rows.map(({ name, pair }) =>
+          h_flex()
+            .gap(8)
             .items_center()
-            .child(text(name, C.slate).w(18))
-            .child(
-              h_flex()
-                .flex_1()
-                .gap(2)
-                .children(Array.from({ length: CELLS }, (_, i) => div().flex_1().h(8).bg(i < lit ? colour : "#333c5790"))),
-            )
-            .child(text(`${used}%`, used >= 85 ? C.orange : C.fog).w(34).text_right());
-        }),
+            .child(text(name, C.slate).w(44))
+            .children([0, 1].map((i) => (pair[i] ? this.gauge(pair[i], now) : div().flex_1()))),
+        ),
       );
+  }
+
+  gauge({ name, used, at }, now) {
+    const lit = Math.max(used > 0 ? 1 : 0, Math.min(CELLS, Math.round((used / 100) * CELLS)));
+    const colour = used >= 85 ? C.orange : used >= 60 ? C.yellow : C.green;
+    return h_flex()
+      .flex_1()
+      .gap(4)
+      .items_center()
+      .opacity(now - at > STALE ? 0.5 : 1)
+      .child(text(name, C.slate).w(15))
+      .child(
+        h_flex()
+          .flex_1()
+          .gap(2)
+          .children(Array.from({ length: CELLS }, (_, i) => div().flex_1().h(8).bg(i < lit ? colour : "#333c5790"))),
+      )
+      .child(text(`${used}%`, used >= 85 ? C.orange : C.fog).w(28).text_right());
   }
 
   row(s, t, all) {
@@ -1150,9 +1141,12 @@ export default class Pixel extends View {
     if (props()?.role) return div().child(`pixel: no role "${props().role}"`);
     // The gallery: every mark as a rail row, then each scene with sample gauges.
     const rail = new Rail();
+    const at = Date.now();
     rail.usage = [
-      { name: "5H", used: 41 },
-      { name: "7D", used: 88 },
+      { name: "CLAUDE", windows: [{ name: "5H", used: 41, at }, { name: "7D", used: 88, at }, { name: "FA", used: 0, at }] },
+      { name: "CODEX", windows: [{ name: "5H", used: 100, at }, { name: "7D", used: 63, at }] },
+      { name: "GROK", windows: [{ name: "7D", used: 10, at: 0 }] },
+      { name: "AGY", windows: [{ name: "5H", used: 25, at }, { name: "7D", used: 8, at }] },
     ];
     const sample = { id: "s", active: true };
     const fake = (status, i) => ({ id: `gallery-${i}`, index: i + 1, name: `${status ?? "shell"} tab`, named: true, active: i === 1, status });

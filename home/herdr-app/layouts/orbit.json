@@ -1,0 +1,69 @@
+{
+  "id": "root",
+  "type": "column",
+  "title": "Orbit",
+  "titlebar": "none",
+  "traffic_lights": [14, 12],
+  "preview": "layouts/orbit.png",
+  "theme": "orbit",
+  "background": "#05070e",
+  "font": "JetBrains Mono",
+  "font_size": 13,
+  "ui_font": "B612",
+  "terminal_padding": [12, 14],
+  "resizable": false,
+  "children": [
+    {
+      "id": "orbit-bar",
+      "type": "block",
+      "size": { "px": 38 },
+      "window_drag": true,
+      "content": { "mod": "orbit", "props": { "role": "bar" } }
+    },
+    {
+      "id": "orbit-deck",
+      "type": "row",
+      "divider": { "width": 1, "color": "border", "hover": "accent" },
+      "children": [
+        {
+          "id": "orbit-cosmos",
+          "type": "block",
+          "size": { "weight": 1 },
+          "min": 220,
+          "content": { "mod": "orbit", "props": { "role": "cosmos" } }
+        },
+        {
+          "id": "orbit-dock",
+          "type": "column",
+          "hidden": true,
+          "size": { "weight": 2 },
+          "min": 320,
+          "resizable": false,
+          "children": [
+            {
+              "id": "orbit-dock-strip",
+              "type": "block",
+              "size": { "px": 40 },
+              "content": { "mod": "orbit", "props": { "role": "dock" } }
+            },
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 6,
+                  "radius": 4,
+                  "background": "background",
+                  "border": { "width": 1, "color": "border" },
+                  "focus": { "width": 1, "color": "accent" },
+                  "header": { "content": { "mod": "pane" }, "height": 30, "position": "top", "reveal": "always" }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

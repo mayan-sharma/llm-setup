@@ -66,6 +66,26 @@ machine. The same step installs session resume: Claude Code hooks record which s
 each Herdr terminal runs, and a managed block in `~/.zshrc` / `~/.bashrc` reopens it with
 `claude --resume` when the terminal comes back as a plain shell after a reboot.
 
+The pixel layout shows the plan limits of Claude, Codex, Grok and Antigravity (AGY) under its scene, read every
+two minutes by `mods/pixel/limits.mjs` (needs `node`). A dimmed gauge is a reading over an
+hour old. Claude's is freshest when your Claude Code status line script saves the
+`rate_limits` it is sent as `{"limits": ...}` in `~/.claude/usage-limits.json`; that script is
+not part of this repository.
+
+The orbit layout is a map you swim over as a glowing jellyfish, which takes on the colour of the
+agent it rests by: each space is a star system, each agent a planet, any other terminal a rock,
+and an agent's helpers its moons. A distress ring marks an agent that needs you, a green ring one that finished, satellites one at work. Near a planet you
+read its last lines; landing (Enter, or a double click) opens its terminal beside the map. Switch
+to it with `herdr-app do layout.switch --name orbit`. `mods/orbit/main.js` lists the controls, and
+the keys to add to `keys.json` for use from inside a terminal; `mods/orbit/art/make.py` paints the
+planets, and `art/jelly.py` (Blender) with `art/sheets.py` renders the jellyfish.
+
+The shepherd layout is a meadow you run over as a sheepdog: each space is a fenced pasture and each
+agent a sheep. Working ones graze, idle ones sleep, one that finished waits at the gate, and one that
+needs you strays outside the fence until you answer it. The bar counts those brought home today. Switch
+to it with `herdr-app do layout.switch --name shepherd`; `mods/shepherd/main.js` lists the controls,
+and `mods/shepherd/art/` (Blender, then `sheets.py`) renders the flock.
+
 It also installs `/split`: typed in a Claude Code chat inside a Herdr terminal, it copies
 the chat into a new terminal of the same space (`claude --resume <id> --fork-session`) and
 leaves the original as it is, then shows the copy. `/split <text>` gives the copy a first
