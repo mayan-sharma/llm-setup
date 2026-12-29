@@ -2,6 +2,7 @@
 // manifest is registered into every adapter whose `mcp` method supports it.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { REPO_ROOT, adapterHome, agentsHome, sharedToolsDir } from './adapters.mjs';
 
@@ -80,6 +81,22 @@ function codexEquivalent(current, desired) {
   return sorted(t.env) === sorted(desired.env);
 }
 
+// Claude's user-scope MCP servers, read from its config file: `claude mcp get` has no
+// stable JSON, and comparing on presence alone never propagated a changed env or path.
+function claudeUserServer(name) {
+  const file = process.env.CLAUDE_CONFIG_DIR
+    ? path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json')
+    : path.join(os.homedir(), '.claude.json');
+  try { return JSON.parse(readFileSync(file, 'utf8')).mcpServers?.[name]; } catch { return undefined; }
+}
+
+function claudeEquivalent(current, desired) {
+  if (!current || current.command !== desired.command) return false;
+  if (JSON.stringify(current.args || []) !== JSON.stringify(desired.args)) return false;
+  const sorted = env => JSON.stringify(Object.entries(env || {}).sort(([a], [b]) => a.localeCompare(b)));
+  return sorted(current.env) === sorted(desired.env);
+}
+
 // Reconcile all manifests into one adapter. Returns a list of log lines.
 export function reconcileAdapter(adapter, { dryRun = false } = {}) {
   const method = adapter.mcp || 'none';
@@ -118,11 +135,16 @@ export function reconcileAdapter(adapter, { dryRun = false } = {}) {
       const added = cli(bin, ['mcp', 'add', desired.name, ...envArgs, '--', desired.command, ...desired.args]);
       if (!added.ok) throw new Error(`could not add MCP ${desired.name} to ${adapter.name}: ${added.err.trim()}`);
     } else if (method === 'claude-cli') {
-      // Claude's `mcp get` JSON shape is less stable; reconcile on presence.
+      // Compare the user-scope entry; one registered in another scope is left alone.
       const got = cli(bin, ['mcp', 'get', desired.name], true);
-      if (got.ok) { logs.push(`ok       mcp:${desired.name} (${adapter.name})`); continue; }
-      logs.push(`install   mcp:${desired.name} (${adapter.name})`);
+      const current = claudeUserServer(desired.name);
+      if (got.ok && (!current || claudeEquivalent(current, desired))) { logs.push(`ok       mcp:${desired.name} (${adapter.name})`); continue; }
+      logs.push(`${current ? 'update' : 'install'}   mcp:${desired.name} (${adapter.name})`);
       if (dryRun) continue;
+      if (current) {
+        const removed = cli(bin, ['mcp', 'remove', desired.name, '--scope', 'user']);
+        if (!removed.ok) throw new Error(`could not remove MCP ${desired.name} from ${adapter.name}: ${removed.err.trim()}`);
+      }
       const envArgs = Object.entries(desired.env).flatMap(([k, v]) => ['--env', `${k}=${v}`]);
       const added = cli(bin, ['mcp', 'add', desired.name, '--scope', 'user', ...envArgs, '--', desired.command, ...desired.args]);
       if (!added.ok) throw new Error(`could not add MCP ${desired.name} to ${adapter.name}: ${added.err.trim()}`);

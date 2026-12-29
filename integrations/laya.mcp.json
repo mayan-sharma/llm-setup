@@ -12,7 +12,7 @@
   },
   "args": ["-m", "laya.mcp.server"],
   "env": {
-    "HF_HOME": "{AGENTS_REPO}/runtime/laya/.hf-cache",
+    "HF_HOME": "{AGENTS_REPO}/models/hf",
     "LAYA_PRELOAD": "0",
     "LAYA_DEFAULT_MODEL": "english"
   }

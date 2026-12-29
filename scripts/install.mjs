@@ -134,6 +134,14 @@ function installSharedTools() {
   // Optional local-LLM MCP server travels with the tools so any harness can register it.
   const serverSrc = path.join(PAYLOAD, 'local-llm', 'server.py');
   if (existsSync(serverSrc)) installFile(serverSrc, path.join(tools, 'local-llm', 'server.py'), '~/.agents/tools/local-llm/server.py');
+  // Local model server (speech/audio models over HTTP): its code travels with the tools; its runtimes and weights
+  // stay in the machine's $MODELS_HOME.
+  const modelServer = path.join(PAYLOAD, 'model-server');
+  if (existsSync(modelServer)) for (const file of walk(modelServer)) {
+    const rel = path.relative(modelServer, file);
+    if (rel.includes('__pycache__')) continue;
+    installFile(file, path.join(tools, 'model-server', rel), `~/.agents/tools/model-server/${rel.replaceAll(path.sep, '/')}`);
+  }
 }
 
 // --- Per-adapter install ---

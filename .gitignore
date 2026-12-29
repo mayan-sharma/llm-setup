@@ -9,5 +9,9 @@ Thumbs.db
 
 runtime/
 
+# Shared model store: weights and the machine's index stay local; only the README is tracked
+models/*
+!models/README.md
+
 # Herdr regenerates editor type files inside mod folders
 home/herdr-app/mods/*/gpui-kit.d.ts

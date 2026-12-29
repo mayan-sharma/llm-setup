@@ -1,0 +1,14 @@
+{
+  "_doc": "Every model the server can run. engine: class in engines.py. runtime: venv under $MODELS_HOME/engines/. process: worker process name (default: runtime); models sharing one process share its memory and threads. vram_gb: rough GPU cost used to evict idle models before loading another; 0 = CPU.",
+  "models": {
+    "kokoro": { "engine": "Kokoro", "runtime": "kokoro", "vram_gb": 0 },
+    "chatterbox": { "engine": "Chatterbox", "runtime": "speech", "vram_gb": 4 },
+    "chatterbox-multilingual": { "engine": "Chatterbox", "runtime": "speech", "vram_gb": 4.5 },
+    "qwen3-tts-voicedesign": { "engine": "QwenTTS", "runtime": "qwen-tts", "vram_gb": 6 },
+    "qwen3-tts-base": { "engine": "QwenTTS", "runtime": "qwen-tts", "vram_gb": 6 },
+    "whisper-large-v3": { "engine": "Whisper", "runtime": "speech", "vram_gb": 3.5 },
+    "whisper-small.en": { "engine": "Whisper", "runtime": "speech", "vram_gb": 1 },
+    "whisper-*": { "engine": "Whisper", "runtime": "speech", "vram_gb": 3.5, "_doc": "any other faster-whisper size, e.g. whisper-distil-large-v3" },
+    "clap": { "engine": "Clap", "runtime": "speech", "process": "clap", "vram_gb": 0 }
+  }
+}

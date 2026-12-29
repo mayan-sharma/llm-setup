@@ -20,6 +20,11 @@ rules); this README is the short human-facing overview.
 - `adapters/<name>.json` — maps the payload into one harness. Adding a harness is one
   JSON file and no code; see `adapters/README.md`.
 - `integrations/*.mcp.json` — declarative MCP registrations reconciled per harness.
+- `home/model-server/` — the local model server (installed to `~/.agents/tools/model-server`):
+  one stdlib HTTP endpoint for speech/audio models, with each model running in a shared
+  runtime venv under `models/engines/`, so projects carry no torch. Its README covers it.
+- `models/` — the machine's shared model store (`$MODELS_HOME`): every local model weight,
+  once; git-ignored except `models/README.md`, which holds the layout and rules.
 - `scripts/` — cross-platform installer (`install.mjs` behind `bootstrap.ps1` /
   `bootstrap.sh`), unified CLI (`agents.mjs`), and drift verifier (`verify.mjs`).
 
