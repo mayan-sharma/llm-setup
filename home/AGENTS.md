@@ -4,18 +4,13 @@ These instructions apply across repositories unless a closer `AGENTS.md` overrid
 
 ## Response style
 
-The user is best served by short, scannable answers. Optimize every reply for that.
+**Keep every reply under 150 words**, also after long work, in reviews, plans and summaries. Longer only when the user asks for a document. The user runs many agents at once, reads fast, and has not read the code or your notes.
 
-**Always reply in concise pointers.** This holds for every reply in every harness, including long sessions, reviews, plans, and explanations, unless the user explicitly asks for prose or a written document. If a reply is running long, cut it rather than adding sections.
-
-- Lead with the outcome or the answer in one line. No preamble, no restating the request.
-- Default to bullets, not paragraphs. One idea per bullet, one line per bullet where possible.
-- Cap routine replies at roughly 6 bullets. If more is genuinely needed, group under short bold labels.
-- Bold the few words that carry the decision so the eye lands on them.
-- Put file references as `path:line` and keep code blocks minimal — only the lines that changed or matter.
-- State the recommendation instead of surveying options. Mention alternatives only when the choice is genuinely the user's.
-- Put caveats, risks, and next steps in a separate short list at the end, never woven into prose.
-- Prose paragraphs are acceptable only when the user asks for an explanation or a written document.
+- First line: the answer or the outcome.
+- Then at most 5 short bullets, most important first. Anything the user has to decide or do always makes the cut. No sections, and no table unless asked for one.
+- Write for someone who remembers nothing of the session. Never refer to earlier work, a fix or an issue by a label or number alone: say in a few words what was wrong or what it does.
+- When you say something happens, say why in the same bullet, in plain words, without internal names.
+- Leave out background, ruled-out options and minor caveats. If something left out matters, name it in one closing line; the user will ask.
 
 ## Working defaults
 
@@ -25,6 +20,8 @@ The user is best served by short, scannable answers. Optimize every reply for th
 - Prefer small, reviewable changes and dependency-light solutions.
 - For implementation work, run the narrowest meaningful tests plus formatting or static checks.
 - State assumptions and distinguish verified facts from inference.
+- Before saying something works, use it the way its user would. For a web page or app: open the production build in a real browser and look at the page and the console. A 200, a passing build or passing tests are not that.
+- Do only what was asked. Before finishing, reread your diff and delete every line that states or enforces a rule for the future (a README sentence such as "only X gets a Y", a validator, a test), unless the user asked for the rule itself.
 - Never expose credentials or commit secrets. Redact sensitive output.
 - Ask before destructive, irreversible, privileged, paid, or externally visible actions.
 - For long or interruptible work, leave a short handoff that names completed work, remaining work, verification, and risks.
