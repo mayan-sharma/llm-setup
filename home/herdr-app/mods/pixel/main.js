@@ -684,9 +684,19 @@ class Strip {
     // Names give way evenly while every tab fits. Past a readable floor the strip shows
     // whole plates only: a window of them between two counts of the tabs out of sight,
     // moved by the wheel or the counts, and brought to the shown tab whenever it changes.
-    const free = (this.width ?? 1240) / zoom() - 8 - 64 - 12 - 198 - 42;
+    let free = (this.width ?? 1240) / zoom() - 8 - 64 - 12 - 198 - 42;
+    // In a narrow window the date, the time, the word NEW and last the counts make way,
+    // until one tab with a readable name fits.
+    const least = 48 + PLATE + 2 * (MORE + 4);
+    const noDate = free < least;
+    if (noDate) free += 103;
+    const noTime = free < least;
+    if (noTime) free += 49;
+    const noWord = free < least;
+    if (noWord) free += 24;
     const full = Math.floor(free / (NAME + PLATE)) < tabs.length;
-    const span = full ? free - 2 * (MORE + 4) : free;
+    const counts = full && free >= least;
+    const span = counts ? free - 2 * (MORE + 4) : free;
     const fit = full ? Math.max(1, Math.floor(span / (NAME + PLATE))) : tabs.length;
     const room = Math.max(24, Math.min(190, Math.floor(span / Math.max(1, fit)) - PLATE));
     this.last = tabs.length - fit;
@@ -723,33 +733,32 @@ class Strip {
           .items_end()
           .overflow_hidden()
           .when(full, (el) =>
-            el
-              .on_scroll_wheel((e, cx) => {
-                // One plate per 40px of travel, so a trackpad swipe does not fly past.
-                const d = Math.abs(e.delta.x) > Math.abs(e.delta.y) ? e.delta.x : e.delta.y;
-                if (e.touch_phase === "started") this.travel = 0;
-                this.travel = (this.travel ?? 0) - d;
-                const steps = Math.trunc(this.travel / 40);
-                if (!steps) return;
-                this.travel -= steps * 40;
-                this.shift(steps, cx);
-              })
-              .child(this.more("px-more-l", tabs.slice(0, from), (n) => `<${n}`, -fit)),
+            el.on_scroll_wheel((e, cx) => {
+              // One plate per 40px of travel, so a trackpad swipe does not fly past.
+              const d = Math.abs(e.delta.x) > Math.abs(e.delta.y) ? e.delta.x : e.delta.y;
+              if (e.touch_phase === "started") this.travel = 0;
+              this.travel = (this.travel ?? 0) - d;
+              const steps = Math.trunc(this.travel / 40);
+              if (!steps) return;
+              this.travel -= steps * 40;
+              this.shift(steps, cx);
+            }),
           )
+          .when(counts, (el) => el.child(this.more("px-more-l", tabs.slice(0, from), (n) => `<${n}`, -fit)))
           .children(plates)
-          .when(full, (el) => el.child(this.more("px-more-r", tabs.slice(from + fit), (n) => `${n}>`, fit))),
+          .when(counts, (el) => el.child(this.more("px-more-r", tabs.slice(from + fit), (n) => `${n}>`, fit))),
       )
       .child(
         own(h_flex())
           .id("px-tab-new")
           .flex_none()
-          .w(64)
+          .w(noWord ? 40 : 64)
           .h(30)
           .items_center()
           .justify_center()
           .cursor_pointer()
           .on_click(() => openOverlay({ mod: "agent-menu", kind: "popup", width: 250, height: 330 }))
-          .child(text("+ NEW", C.fog).hover((st) => st.text_color(C.yellow))),
+          .child(text(noWord ? "+" : "+ NEW", C.fog).hover((st) => st.text_color(C.yellow))),
       )
       .child(div().flex_1().min_w(12))
       .child(
@@ -759,8 +768,8 @@ class Strip {
           .gap(14)
           .pr(18)
           .items_center()
-          .child(text(`${DAYS[d.getDay()]} ${two(d.getDate())} ${MONTHS[d.getMonth()]}`, C.slate))
-          .child(text(this.time, C.white))
+          .when(!noDate, (el) => el.child(text(`${DAYS[d.getDay()]} ${two(d.getDate())} ${MONTHS[d.getMonth()]}`, C.slate)))
+          .when(!noTime, (el) => el.child(text(this.time, C.white)))
           .when(this.awake !== null, (el) => el.child(this.toggle("px-tg-lid", sprite(LID, { "#": this.awake ? C.yellow : C.slate }), (_e, cx) => this.flipLid(cx))))
           .child(this.toggle("px-tg-side", sprite(PANEL, { "#": layoutHides("pixel-side") ? C.slate : C.yellow }), togglePanel)),
       );
