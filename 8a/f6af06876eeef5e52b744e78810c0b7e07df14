@@ -1,0 +1,19 @@
+home/herdr-app/mods/pixel/main.js
+  s_6efbe61ace7133::t_81d35ade89b4e1 687-696,698-699,736-745,747,749,755,761,771-772
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8af6af06876eeef5e52b744e78810c0b7e07df14",
+  "prompts": {},
+  "sessions": {
+    "s_6efbe61ace7133": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1038c3e-96aa-4eaf-8abe-622627c194ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Mayan Sharma <mayan.sharma@1mg.com>"
+    }
+  }
+}
